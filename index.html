@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#7b5cff">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Finanzen">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+  <title>Finanzen</title>
+</head>
+<body>
+  <header class="top">
+    <h1 id="title">Erfassen</h1>
+    <button id="syncBadge" class="badge" title="Synchronisieren">●</button>
+  </header>
+
+  <main>
+    <!-- ERFASSEN -->
+    <section id="v-erfassen" class="view active">
+      <div class="plus-wrap">
+        <button type="button" id="plus" class="plus" aria-label="Neue Ausgabe">+</button>
+      </div>
+      <h2>Zuletzt erfasst</h2>
+      <ul id="letzte" class="list"></ul>
+    </section>
+
+    <!-- BUCHUNGEN -->
+    <section id="v-buchungen" class="view">
+      <div class="filters">
+        <select id="b-monat"></select>
+        <input id="b-suche" type="search" placeholder="Suchen…">
+      </div>
+      <p id="b-summe" class="muted"></p>
+      <ul id="b-liste" class="list"></ul>
+    </section>
+
+    <!-- AUSWERTUNG -->
+    <section id="v-auswertung" class="view">
+      <div class="filters">
+        <select id="a-jahr"></select>
+        <select id="a-monat"></select>
+      </div>
+      <div class="seg small" id="a-wer">
+        <button type="button" data-w="Jutta" class="on">Jutta</button>
+        <button type="button" data-w="Emilio">Emilio</button>
+        <button type="button" data-w="Gesamt">Gesamt</button>
+      </div>
+      <div class="seg small" id="a-modus">
+        <button type="button" data-m="kum" class="on">Kumuliert</button>
+        <button type="button" data-m="monat">Nur Monat</button>
+      </div>
+      <div id="a-tabelle"></div>
+    </section>
+
+    <!-- SALDO -->
+    <section id="v-saldo" class="view">
+      <div id="s-inhalt"></div>
+    </section>
+
+    <!-- EINSTELLUNGEN -->
+    <section id="v-mehr" class="view">
+      <h2>Verbindung</h2>
+      <label><span>Apps-Script-URL</span><input id="e-url" type="url" placeholder="https://script.google.com/macros/s/…/exec"></label>
+      <label><span>Schlüssel (Token)</span><input id="e-token" type="text" autocapitalize="off" autocorrect="off"></label>
+      <div class="row">
+        <button class="primary" id="e-save">Speichern &amp; verbinden</button>
+      </div>
+      <p id="e-status" class="muted"></p>
+
+      <h2>PIN</h2>
+      <p class="muted" id="p-status"></p>
+      <div class="row">
+        <button class="primary" id="p-setzen">PIN festlegen</button>
+        <button class="ghost hidden" id="p-entfernen">PIN entfernen</button>
+      </div>
+
+      <h2>Budget importieren</h2>
+      <p class="muted">Excel mit Spalte „Kategorie“ und 12 Monatsspalten (Jan–Dez). Hat die Datei zwei Blätter „Jutta“ und „Emilio“, werden beide Budgets auf einmal importiert. Ersetzt das bisherige Budget dieser Person und dieses Jahres.</p>
+      <label><span>Jahr</span><input id="i-jahr" type="number" min="2000" max="2100"></label>
+      <label><span>Budget von</span><select id="i-person"><option>Jutta</option><option>Emilio</option></select></label>
+      <label><span>Datei</span><input id="i-datei" type="file" accept=".xlsx,.xls,.csv"></label>
+      <div id="i-vorschau"></div>
+
+      <h2>Export</h2>
+      <label><span>Jahr</span><select id="x-jahr"></select></label>
+      <button class="primary" id="x-btn">Als Excel exportieren</button>
+
+      <h2>Daten</h2>
+      <button class="ghost" id="d-reload">Alles vom Server neu laden</button>
+      <p class="muted small">Version <span id="version"></span></p>
+    </section>
+  </main>
+
+  <nav class="tabs">
+    <button data-v="erfassen" class="on"><span>＋</span>Erfassen</button>
+    <button data-v="buchungen"><span>☰</span>Buchungen</button>
+    <button data-v="auswertung"><span>▦</span>Auswertung</button>
+    <button data-v="saldo"><span>⇄</span>Saldo</button>
+    <button data-v="mehr"><span>⚙</span>Mehr</button>
+  </nav>
+
+  <div id="modal" class="modal hidden">
+    <form id="form" class="sheet" autocomplete="off">
+      <input type="hidden" id="f-id">
+      <h2 id="f-titel">Neue Ausgabe</h2>
+      <label><span>Betrag (CHF)</span>
+        <input id="f-betrag" class="betrag" type="text" inputmode="decimal" placeholder="0.00"></label>
+      <label><span>Kategorie</span><select id="f-kategorie"></select></label>
+      <label><span>Person</span><select id="f-person"></select></label>
+      <div class="chips">
+        <label class="chip"><span id="f-datum-text">📅 Heute</span><input id="f-datum" type="date"></label>
+        <button type="button" class="chip" id="f-notiz-btn">📝 Notiz</button>
+      </div>
+      <input id="f-notiz" class="hidden" type="text" maxlength="200" placeholder="Notiz">
+      <button type="submit" class="primary" id="f-save">Speichern</button>
+      <button type="button" class="link" id="f-cancel">Abbrechen</button>
+      <button type="button" class="danger hidden" id="f-delete">Buchung löschen</button>
+    </form>
+  </div>
+
+  <div id="lock" class="lock hidden">
+    <div class="lock-inner">
+      <h2 id="lock-titel">PIN eingeben</h2>
+      <div id="lock-dots" class="dots"></div>
+      <p id="lock-msg" class="lock-msg"></p>
+      <div class="pad" id="lock-pad"></div>
+      <button type="button" class="link" id="lock-alt"></button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="xlsx.full.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
