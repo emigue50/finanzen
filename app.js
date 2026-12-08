@@ -4,9 +4,10 @@
    gelegt und beim nächsten Kontakt mit dem Server übertragen. */
 'use strict';
 
-const VERSION = '2.1.0';
+const VERSION = '2.2.0';
 const PERSONEN = ['Jutta & Emilio', 'Emilio', 'Jutta', 'Emilio an Jutta', 'Jutta an Emilio'];
 const STANDARD_PERSON = 'Jutta & Emilio';
+const STANDARD_KATEGORIE = 'Haushalt-Budget'; // wird vorausgewählt, wenn es im Budget vorkommt
 const MONATE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 const MONATE_LANG = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 
@@ -120,7 +121,9 @@ function oeffneFormular(b) {
   $('f-person').value = b ? b.person : STANDARD_PERSON;
   $('f-notiz').value = b ? b.notiz || '' : '';
   zeigeNotiz(!!(b && b.notiz));
-  fuelleKategorien(b ? b.kategorie : '');
+  const standard = kategorienFuer($('f-datum').value.slice(0, 4))
+    .find((k) => k.trim().toLowerCase() === STANDARD_KATEGORIE.toLowerCase()) || '';
+  fuelleKategorien(b ? b.kategorie : standard);
   $('f-save').textContent = b ? 'Änderung speichern' : 'Speichern';
   $('f-delete').classList.toggle('hidden', !b);
   $('modal').classList.remove('hidden'); document.body.classList.add('modal-open');
