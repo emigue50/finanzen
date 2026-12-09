@@ -1,6 +1,6 @@
 // Service Worker: hält die App offline verfügbar.
 // Bei jeder neuen App-Version CACHE hochzählen, damit iPhones die neuen Dateien laden.
-const CACHE = 'finanzen-v2.2.0';
+const CACHE = 'finanzen-v2.3.0';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'xlsx.full.min.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {

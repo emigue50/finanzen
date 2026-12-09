@@ -4,7 +4,7 @@
    gelegt und beim nächsten Kontakt mit dem Server übertragen. */
 'use strict';
 
-const VERSION = '2.2.0';
+const VERSION = '2.3.0';
 const PERSONEN = ['Jutta & Emilio', 'Emilio', 'Jutta', 'Emilio an Jutta', 'Jutta an Emilio'];
 const STANDARD_PERSON = 'Jutta & Emilio';
 const STANDARD_KATEGORIE = 'Haushalt-Budget'; // wird vorausgewählt, wenn es im Budget vorkommt
@@ -250,10 +250,11 @@ function renderAuswertung() {
 }
 
 /* ---------- Saldo ---------- */
-function saldo(filterJahr) {
+function saldo(filterJahr, filterMonat) {
   const s = { gemeinsam: 0, juttaAnEmilio: 0, emilioAnJutta: 0 };
   for (const b of aktive()) {
     if (filterJahr && jahrVon(b) !== filterJahr) continue;
+    if (filterMonat != null && monatVon(b) !== filterMonat) continue;
     if (b.person === 'Jutta & Emilio') s.gemeinsam += b.betrag;
     if (b.person === 'Jutta an Emilio') s.juttaAnEmilio += b.betrag;
     if (b.person === 'Emilio an Jutta') s.emilioAnJutta += b.betrag;
@@ -261,14 +262,19 @@ function saldo(filterJahr) {
   s.total = s.gemeinsam / 2 + s.juttaAnEmilio - s.emilioAnJutta;
   return s;
 }
+const saldoText = (t) => Math.abs(t) < 0.005 ? 'Ihr seid quitt' : t > 0 ? 'Jutta schuldet Emilio' : 'Emilio schuldet Jutta';
 let saldoJahr = new Date().getFullYear();
+let saldoMonat = new Date().getMonth();
 function renderSaldo() {
-  const s = saldo(saldoJahr);
-  const text = Math.abs(s.total) < 0.005 ? 'Ihr seid quitt.'
-    : s.total > 0 ? 'Jutta schuldet Emilio' : 'Emilio schuldet Jutta';
+  const s = saldo(saldoJahr, saldoMonat);
+  const monate = MONATE.map((_, i) => saldo(saldoJahr, i).total);
+  const jahrTotal = monate.reduce((a, x) => a + x, 0);
   $('s-inhalt').innerHTML = `
-    <div class="filters"><select id="s-jahr">${alleJahre().map((j) => `<option ${j === saldoJahr ? 'selected' : ''}>${j}</option>`).join('')}</select></div>
-    <div class="card"><div class="muted">${text}</div>
+    <div class="filters">
+      <select id="s-jahr">${alleJahre().map((j) => `<option ${j === saldoJahr ? 'selected' : ''}>${j}</option>`).join('')}</select>
+      <select id="s-monat">${MONATE_LANG.map((m, i) => `<option value="${i}" ${i === saldoMonat ? 'selected' : ''}>${m}</option>`).join('')}</select>
+    </div>
+    <div class="card"><div class="muted">${MONATE_LANG[saldoMonat]} ${saldoJahr}: ${saldoText(s.total)}</div>
       ${Math.abs(s.total) >= 0.005 ? `<div class="huge">CHF ${chf(Math.abs(s.total))}</div>` : ''}</div>
     <table>
       <tr><td>Gemeinsame Ausgaben („Jutta &amp; Emilio“)<div class="l2 muted small">Emilio hat bezahlt</div></td><td>${chf(s.gemeinsam)}</td></tr>
@@ -277,8 +283,16 @@ function renderSaldo() {
       <tr><td>− „Emilio an Jutta“<div class="l2 muted small">Jutta hat für Emilio bezahlt</div></td><td>${chf(s.emilioAnJutta)}</td></tr>
       <tr class="total"><td>= Jutta schuldet Emilio</td><td class="${s.total < 0 ? 'neg' : ''}">${chf(s.total)}</td></tr>
     </table>
-    <p class="muted small">Nur Buchungen ${saldoJahr}. Der Saldo startet jedes Jahr bei null. Negativ = Emilio schuldet Jutta.</p>`;
+    <h2>Alle Monate ${saldoJahr}</h2>
+    <table id="s-monate">
+      <thead><tr><th>Monat</th><th>Jutta schuldet Emilio</th></tr></thead>
+      <tbody>${monate.map((t, i) => `<tr data-m="${i}" class="${i === saldoMonat ? 'sel' : ''}"><td>${MONATE_LANG[i]}</td><td class="${t < 0 ? 'neg' : ''}">${chf(t)}</td></tr>`).join('')}
+      <tr class="total"><td>Total ${saldoJahr}</td><td class="${jahrTotal < 0 ? 'neg' : ''}">${chf(jahrTotal)}</td></tr></tbody>
+    </table>
+    <p class="muted small">Pro Monat nur die Buchungen dieses Monats. Negativ = Emilio schuldet Jutta. Monat antippen für Details.</p>`;
   $('s-jahr').onchange = (e) => { saldoJahr = Number(e.target.value); renderSaldo(); };
+  $('s-monat').onchange = (e) => { saldoMonat = Number(e.target.value); renderSaldo(); };
+  $('s-monate').onclick = (e) => { const m = e.target.closest('tr')?.dataset.m; if (m != null) { saldoMonat = Number(m); renderSaldo(); window.scrollTo(0, 0); } };
 }
 
 /* ---------- Mehr: Einstellungen, Import, Export ---------- */
@@ -371,10 +385,10 @@ async function exportExcel() {
   aktive().filter((b) => jahrVon(b) === jahr).sort((x, y) => x.datum.localeCompare(y.datum))
     .forEach((b) => bu.push([b.datum, b.betrag, b.kategorie, b.person, b.notiz || '', anteil(b, 'Jutta'), anteil(b, 'Emilio')]));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(bu), `Buchungen ${jahr}`);
-  const s = saldo(jahr);
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
-    [`Saldo ${jahr}`, ''], ['Gemeinsam (Jutta & Emilio)', s.gemeinsam], ['Hälfte', s.gemeinsam / 2],
-    ['Jutta an Emilio', s.juttaAnEmilio], ['Emilio an Jutta', s.emilioAnJutta], ['Jutta schuldet Emilio', s.total]]), 'Saldo');
+  const sal = [['Monat', 'Gemeinsam (Jutta & Emilio)', 'Hälfte', 'Jutta an Emilio', 'Emilio an Jutta', 'Jutta schuldet Emilio']];
+  MONATE_LANG.forEach((m, i) => { const s = saldo(jahr, i); sal.push([m, s.gemeinsam, s.gemeinsam / 2, s.juttaAnEmilio, s.emilioAnJutta, s.total]); });
+  const sj = saldo(jahr); sal.push([`Total ${jahr}`, sj.gemeinsam, sj.gemeinsam / 2, sj.juttaAnEmilio, sj.emilioAnJutta, sj.total]);
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sal), `Saldo ${jahr}`);
   const name = `Finanzen_${jahr}_${today()}.xlsx`;
   const data = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   const file = new File([data], name, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
